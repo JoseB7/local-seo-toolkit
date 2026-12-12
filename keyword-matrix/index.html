@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Service × Location Keyword Matrix · Local SEO Toolkit</title>
+<meta name="description" content="Combine services and towns into a full local keyword list with suggested page types and URLs. Free, runs in your browser.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="top"><a class="home" href="../">Local SEO Toolkit</a><span class="sep">/</span><strong>Keyword Matrix</strong></div>
+<div class="wrap">
+  <h1>Service × Location Keyword Matrix</h1>
+  <p class="lead">List what you do and where you do it. The matrix builds every local keyword combination, suggests which page should target it, and gives you a starting URL structure for your roadmap.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="row">
+        <div class="field"><label>Services (one per line)</label><textarea id="services" style="min-height:150px">water heater repair
+drain cleaning
+leak detection</textarea></div>
+        <div class="field"><label>Locations (one per line)</label><textarea id="locations" style="min-height:150px">Town A
+Town B
+Town C</textarea></div>
+      </div>
+      <div class="field"><label>Modifiers (optional, one per line)</label><textarea id="mods" style="min-height:70px">emergency
+near me</textarea>
+        <div class="hint">"near me" is matched to the service only, since it already implies a location.</div></div>
+      <label>Patterns</label>
+      <div class="checks" id="pats" style="margin-bottom:14px">
+        <label><input type="checkbox" data-p="sl" checked>service + town</label>
+        <label><input type="checkbox" data-p="sinl" checked>service in town</label>
+        <label><input type="checkbox" data-p="ls">town + service</label>
+        <label><input type="checkbox" data-p="mod" checked>modifier + service (+ town)</label>
+      </div>
+      <div class="row">
+        <div class="field"><label>State / region suffix (optional)</label><input id="state" placeholder="tx"><div class="hint">Adds "service town tx" versions.</div></div>
+        <div class="field"><label>URL style</label>
+          <select id="urlstyle"><option value="a">/service/town/</option><option value="b">/town/service/</option><option value="c">/service-town/</option></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0">Keyword map</h2><span class="count" id="count"></span>
+      </div>
+      <div class="field" style="margin-bottom:10px"><input id="filter" placeholder="Filter keywords..."></div>
+      <div class="scroll"><table><thead><tr><th>Keyword</th><th>Service</th><th>Location</th><th>Target page</th></tr></thead><tbody id="out"></tbody></table></div>
+      <div class="btns">
+        <button class="btn" id="copy">Copy keywords</button>
+        <button class="btn ghost" id="csv">Download CSV</button>
+      </div>
+      <p class="hint" style="margin-top:14px">Rule of thumb: one page per service + location pair that has real demand. Check volumes in your keyword tool before building pages for every row.</p>
+    </div>
+  </div>
+</div>
+<footer>Runs entirely in your browser. Nothing you type is sent or stored.</footer>
+
+<script src="../assets/common.js"></script>
+<script>
+let rows = [];
+function urlFor(s, l){
+  const st = $("urlstyle").value;
+  if(!l) return "/" + slug(s) + "/";
+  if(st === "a") return "/" + slug(s) + "/" + slug(l) + "/";
+  if(st === "b") return "/" + slug(l) + "/" + slug(s) + "/";
+  return "/" + slug(s) + "-" + slug(l) + "/";
+}
+function build(){
+  const services = [...new Set(lines($("services").value.replace(/,/g,"\n")).map(s => s.toLowerCase()))];
+  const locs = [...new Set(lines($("locations").value.replace(/,/g,"\n")))];
+  const mods = [...new Set(lines($("mods").value.replace(/,/g,"\n")).map(s => s.toLowerCase()))];
+  const st = $("state").value.trim().toLowerCase();
+  const p = k => document.querySelector(`[data-p="${k}"]`).checked;
+  const seen = new Set(); rows = [];
+  const add = (kw, s, l, page, type) => { kw = kw.replace(/\s+/g," ").trim(); if(seen.has(kw)) return; seen.add(kw); rows.push({kw, s, l, page, type}); };
+
+  services.forEach(s => {
+    add(s, s, "", urlFor(s), "Service page");
+    locs.forEach(l0 => {
+      const l = l0.toLowerCase(), page = urlFor(s, l0);
+      if(p("sl")){ add(`${s} ${l}`, s, l0, page, "Location page"); if(st) add(`${s} ${l} ${st}`, s, l0, page, "Location page"); }
+      if(p("sinl")){ add(`${s} in ${l}`, s, l0, page, "Location page"); if(st) add(`${s} in ${l} ${st}`, s, l0, page, "Location page"); }
+      if(p("ls")) add(`${l} ${s}`, s, l0, page, "Location page");
+    });
+    if(p("mod")) mods.forEach(m => {
+      if(m.includes("near me")){ add(`${s} ${m}`, s, "", urlFor(s), "Service page"); return; }
+      add(`${m} ${s}`, s, "", urlFor(s), "Service page");
+      locs.forEach(l0 => add(`${m} ${s} ${l0.toLowerCase()}`, s, l0, urlFor(s, l0), "Location page"));
+    });
+  });
+  render();
+}
+function render(){
+  const f = $("filter").value.trim().toLowerCase();
+  const shown = f ? rows.filter(r => r.kw.includes(f)) : rows;
+  $("count").textContent = rows.length ? `${shown.length} of ${rows.length} keywords · ${new Set(rows.map(r => r.page)).size} pages` : "";
+  $("out").innerHTML = shown.length ? shown.map(r => `<tr><td><strong>${esc(r.kw)}</strong></td><td>${esc(r.s)}</td><td>${esc(r.l || "-")}</td>
+    <td><span class="pill ${r.type === "Service page" ? "" : "o"}">${r.type}</span><div class="url" style="margin-top:3px">${esc(r.page)}</div></td></tr>`).join("")
+    : `<tr><td colspan="4" class="count" style="text-align:center;padding:24px">Add at least one service.</td></tr>`;
+  $("copy").disabled = $("csv").disabled = !rows.length;
+}
+$("copy").onclick = () => copyText(rows.map(r => r.kw).join("\n"), rows.length + " keywords copied");
+$("csv").onclick = () => download("keyword-matrix.csv", toCSV([["Keyword","Service","Location","Target page type","Suggested URL"], ...rows.map(r => [r.kw, r.s, r.l, r.type, r.page])]), "text/csv");
+$("filter").addEventListener("input", render);
+document.querySelectorAll("textarea,select,#state").forEach(el => el.addEventListener("input", build));
+document.querySelectorAll("input[type=checkbox]").forEach(el => el.addEventListener("change", build));
+build();
+</script>
+</body>
+</html>

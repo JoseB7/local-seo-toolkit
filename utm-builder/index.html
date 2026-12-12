@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Campaign UTM Builder · Local SEO Toolkit</title>
+<meta name="description" content="Build consistent UTM tracking links for local marketing: Google Business Profile, flyers, newsletters, sponsored posts and social. Free, runs in your browser.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="top"><a class="home" href="../">Local SEO Toolkit</a><span class="sep">/</span><strong>UTM Builder</strong></div>
+<div class="wrap">
+  <h1>Local Campaign UTM Builder</h1>
+  <p class="lead">Pick the channels you're using and get a clean, consistent tracking link for each one. Everything is lowercase and hyphenated, so your analytics reports don't split "Flyer" and "flyer" into two rows.</p>
+
+  <div class="grid">
+    <div class="card">
+      <div class="field"><label>Landing page URL *</label><input id="url" placeholder="https://www.example.com/water-heater-repair/"></div>
+      <div class="row">
+        <div class="field"><label>Campaign *</label><input id="campaign" placeholder="spring-promo"><div class="hint">What's being promoted.</div></div>
+        <div class="field"><label>Location (optional)</label><input id="loc" placeholder="town-a"><div class="hint">Added to the campaign for multi-location tracking.</div></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Month</label><select id="month"></select></div>
+        <div class="field"><label>Year</label><select id="year"></select></div>
+      </div>
+
+      <label style="margin-top:4px">Channels</label>
+      <div class="checks" id="chans" style="margin-bottom:14px"></div>
+
+      <div class="field"><label>Custom channel (optional)</label>
+        <div class="row"><input id="cSource" placeholder="source, e.g. chamber" style="flex:1"><input id="cMedium" placeholder="medium, e.g. newsletter" style="flex:1"></div></div>
+      <div class="field"><label>Content tag (optional)</label><input id="content" placeholder="e.g. truck-magnet, button-top"><div class="hint">Use it to tell apart two links on the same channel.</div></div>
+      <div class="msg" id="msg"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0">Your links</h2><span class="count" id="count"></span>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Channel</th><th>Link</th><th></th></tr></thead><tbody id="out"></tbody></table></div>
+      <div class="btns">
+        <button class="btn" id="copyAll">Copy all</button>
+        <button class="btn ghost" id="csv">Download CSV</button>
+      </div>
+      <p class="hint" style="margin-top:14px">Google Business Profile links help you see GBP traffic in Analytics instead of it all landing under "google / organic".</p>
+    </div>
+  </div>
+</div>
+<footer>Runs entirely in your browser. Nothing you type is sent or stored.</footer>
+
+<script src="../assets/common.js"></script>
+<script>
+const CHANNELS = [
+  { key:"gbp",      label:"Google Business Profile (website button)", source:"google",     medium:"organic",    content:"gbp-website", on:true },
+  { key:"gbppost",  label:"Google Business Profile post",             source:"google",     medium:"organic",    content:"gbp-post" },
+  { key:"facebook", label:"Facebook",                                 source:"facebook",   medium:"social",     on:true },
+  { key:"instagram",label:"Instagram bio / story",                    source:"instagram",  medium:"social" },
+  { key:"email",    label:"Email newsletter",                         source:"newsletter", medium:"email",      on:true },
+  { key:"flyer",    label:"Flyer / door hanger (QR)",                 source:"flyer",      medium:"print" },
+  { key:"vehicle",  label:"Truck / vehicle wrap (QR)",                source:"vehicle",    medium:"print" },
+  { key:"sponsored",label:"Sponsored local article",                  source:"local-news", medium:"referral" },
+  { key:"sms",      label:"Text message",                             source:"sms",        medium:"sms" },
+  { key:"nextdoor", label:"Nextdoor",                                 source:"nextdoor",   medium:"social" }
+];
+const MONTHS = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+const now = new Date();
+$("month").innerHTML = `<option value="">None</option>` + MONTHS.map((m,i) => `<option value="${m}" ${i===now.getMonth()?"selected":""}>${m}</option>`).join("");
+$("year").innerHTML = `<option value="">None</option>` + [0,1,2].map(d => now.getFullYear()-1+d).map(y => `<option ${y===now.getFullYear()?"selected":""}>${y}</option>`).join("");
+$("chans").innerHTML = CHANNELS.map(c => `<label><input type="checkbox" data-k="${c.key}" ${c.on?"checked":""}>${esc(c.label)}</label>`).join("");
+
+let rows = [];
+function build(){
+  const msg = [];
+  let base = $("url").value.trim();
+  const campaignParts = [slug($("campaign").value), slug($("loc").value), $("month").value, $("year").value].filter(Boolean);
+  const campaign = campaignParts.join("-");
+  if(!base) msg.push("Add the landing page URL.");
+  else if(!/^https?:\/\//i.test(base)) msg.push("URL should start with https://");
+  if(!slug($("campaign").value)) msg.push("Add a campaign name.");
+
+  const chosen = CHANNELS.filter(c => document.querySelector(`[data-k="${c.key}"]`).checked);
+  const cs = slug($("cSource").value), cm = slug($("cMedium").value);
+  if(cs && cm) chosen.push({ label: "Custom: " + cs, source: cs, medium: cm });
+  else if(cs || cm) msg.push("A custom channel needs both a source and a medium.");
+
+  rows = [];
+  if(base && /^https?:\/\//i.test(base) && campaign){
+    let u;
+    try{ u = new URL(base); }catch(e){ msg.push("That URL isn't valid."); }
+    if(u){
+      ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","gclid","fbclid"].forEach(p => u.searchParams.delete(p));
+      chosen.forEach(c => {
+        const x = new URL(u.toString());
+        x.searchParams.set("utm_source", c.source);
+        x.searchParams.set("utm_medium", c.medium);
+        x.searchParams.set("utm_campaign", campaign);
+        const content = [c.content, slug($("content").value)].filter(Boolean).join("-");
+        if(content) x.searchParams.set("utm_content", content);
+        rows.push([c.label, x.toString()]);
+      });
+    }
+  }
+  $("msg").textContent = msg.join(" ");
+  $("count").textContent = rows.length ? rows.length + " link" + (rows.length > 1 ? "s" : "") : "";
+  $("out").innerHTML = rows.length
+    ? rows.map((r,i) => `<tr><td>${esc(r[0])}</td><td class="url">${esc(r[1])}</td><td><button class="btn ghost" style="padding:4px 10px" data-i="${i}">Copy</button></td></tr>`).join("")
+    : `<tr><td colspan="3" class="count" style="text-align:center;padding:24px">Links appear here.</td></tr>`;
+  $("copyAll").disabled = $("csv").disabled = !rows.length;
+}
+$("out").onclick = e => { const i = e.target.dataset.i; if(i !== undefined) copyText(rows[i][1], "Link copied"); };
+$("copyAll").onclick = () => copyText(rows.map(r => r[0] + "\n" + r[1]).join("\n\n"), "All links copied");
+$("csv").onclick = () => download("utm-links.csv", toCSV([["Channel","URL"], ...rows]), "text/csv");
+document.querySelectorAll("input,select").forEach(el => el.addEventListener("input", build));
+document.querySelectorAll("input[type=checkbox]").forEach(el => el.addEventListener("change", build));
+build();
+</script>
+</body>
+</html>

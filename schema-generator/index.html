@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LocalBusiness Schema Generator · Local SEO Toolkit</title>
+<meta name="description" content="Generate LocalBusiness JSON-LD structured data for a local business website. Free, runs in your browser.">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<div class="top"><a class="home" href="../">Local SEO Toolkit</a><span class="sep">/</span><strong>Schema Generator</strong></div>
+<div class="wrap">
+  <h1>LocalBusiness Schema Generator</h1>
+  <p class="lead">Fill in the business details and get JSON-LD structured data ready to paste into your site's &lt;head&gt;. Empty fields are left out, so the code only contains what you actually provide.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Business details</h2>
+      <div class="row">
+        <div class="field"><label>Business type</label>
+          <select id="type">
+            <option value="LocalBusiness">Local business (general)</option>
+            <option value="HomeAndConstructionBusiness">Home services (general)</option>
+            <option value="Plumber">Plumber</option>
+            <option value="HVACBusiness">HVAC</option>
+            <option value="Electrician">Electrician</option>
+            <option value="RoofingContractor">Roofing contractor</option>
+            <option value="GeneralContractor">General contractor</option>
+            <option value="HousePainter">House painter</option>
+            <option value="Locksmith">Locksmith</option>
+            <option value="MovingCompany">Moving company</option>
+            <option value="AutoRepair">Auto repair</option>
+            <option value="Dentist">Dentist</option>
+            <option value="MedicalClinic">Medical clinic</option>
+            <option value="LegalService">Legal service</option>
+            <option value="Restaurant">Restaurant</option>
+            <option value="Store">Store</option>
+          </select></div>
+        <div class="field"><label>Price range</label>
+          <select id="price"><option value="">Not set</option><option>$</option><option>$$</option><option>$$$</option><option>$$$$</option></select></div>
+      </div>
+      <div class="field"><label>Business name *</label><input id="name" placeholder="Acme Plumbing"></div>
+      <div class="field"><label>Short description</label><textarea id="desc" style="min-height:60px" placeholder="One or two sentences about what you do and where."></textarea></div>
+      <div class="row">
+        <div class="field"><label>Website URL *</label><input id="url" placeholder="https://www.example.com"></div>
+        <div class="field"><label>Phone</label><input id="phone" placeholder="+1-555-010-0100"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>Logo URL</label><input id="logo" placeholder="https://www.example.com/logo.png"></div>
+        <div class="field"><label>Photo URL</label><input id="image" placeholder="https://www.example.com/team.jpg"></div>
+      </div>
+
+      <h2 style="margin-top:8px">Address</h2>
+      <div class="field"><label>Street address</label><input id="street" placeholder="123 Main St"></div>
+      <div class="row">
+        <div class="field"><label>City</label><input id="city"></div>
+        <div class="field"><label>State / region</label><input id="region" placeholder="TX"></div>
+        <div class="field"><label>ZIP / postal code</label><input id="zip"></div>
+        <div class="field"><label>Country</label><input id="country" value="US"></div>
+      </div>
+      <div class="field"><div class="checks"><label><input type="checkbox" id="sab">Service-area business (hide the street address)</label></div>
+        <div class="hint">If customers don't visit your location, Google recommends showing only the area you serve.</div></div>
+      <div class="row">
+        <div class="field"><label>Latitude</label><input id="lat" placeholder="41.1234"></div>
+        <div class="field"><label>Longitude</label><input id="lng" placeholder="-73.1234"></div>
+      </div>
+
+      <h2 style="margin-top:8px">Service area and profiles</h2>
+      <div class="field"><label>Areas served (one per line or comma separated)</label><textarea id="areas" placeholder="Town A&#10;Town B&#10;Town C"></textarea></div>
+      <div class="field"><label>Profile links (Google, Facebook, Instagram, Yelp... one per line)</label><textarea id="same" placeholder="https://www.facebook.com/yourpage"></textarea></div>
+
+      <h2 style="margin-top:8px">Hours</h2>
+      <div class="field"><div class="checks"><label><input type="checkbox" id="h24">Open 24/7</label></div></div>
+      <div id="hours"></div>
+    </div>
+
+    <div class="card" style="position:sticky;top:16px">
+      <h2>Your JSON-LD</h2>
+      <pre class="out" id="out"></pre>
+      <div class="msg" id="msg"></div>
+      <div class="btns">
+        <button class="btn" id="copy">Copy code</button>
+        <button class="btn ghost" id="dl">Download .html snippet</button>
+        <a class="btn ghost" href="https://search.google.com/test/rich-results" target="_blank" rel="noopener">Test in Google</a>
+      </div>
+      <p class="hint" style="margin-top:14px">Paste the code inside the &lt;head&gt; of your homepage (or your location page). Then run it through Google's Rich Results Test to confirm it's valid.</p>
+    </div>
+  </div>
+</div>
+<footer>Runs entirely in your browser. Nothing you type is sent or stored.</footer>
+
+<script src="../assets/common.js"></script>
+<script>
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+$("hours").innerHTML = DAYS.map((d,i) => `
+  <div class="row" style="align-items:center;margin-bottom:6px">
+    <div style="width:120px" class="checks"><label><input type="checkbox" data-day="${d}" ${i<5?"checked":""}>${d}</label></div>
+    <input type="time" data-open="${d}" value="08:00" style="flex:1;min-width:100px">
+    <input type="time" data-close="${d}" value="17:00" style="flex:1;min-width:100px">
+  </div>`).join("");
+
+function val(id){ return ($(id).value || "").trim(); }
+
+function build(){
+  const s = { "@context": "https://schema.org", "@type": $("type").value };
+  const name = val("name"), url = val("url");
+  if(name) s.name = name;
+  if(val("desc")) s.description = val("desc");
+  if(url){ s.url = url; s["@id"] = url.replace(/\/$/, "") + "/#business"; }
+  if(val("phone")) s.telephone = val("phone");
+  if(val("logo")) s.logo = val("logo");
+  if(val("image")) s.image = val("image");
+  else if(val("logo")) s.image = val("logo");
+  if($("price").value) s.priceRange = $("price").value;
+
+  const addr = { "@type": "PostalAddress" };
+  if(val("street") && !$("sab").checked) addr.streetAddress = val("street");
+  if(val("city")) addr.addressLocality = val("city");
+  if(val("region")) addr.addressRegion = val("region");
+  if(val("zip") && !$("sab").checked) addr.postalCode = val("zip");
+  if(val("country")) addr.addressCountry = val("country");
+  if(Object.keys(addr).length > 1) s.address = addr;
+
+  const lat = parseFloat(val("lat")), lng = parseFloat(val("lng"));
+  if(!isNaN(lat) && !isNaN(lng) && !$("sab").checked) s.geo = { "@type": "GeoCoordinates", latitude: lat, longitude: lng };
+
+  const areas = lines($("areas").value);
+  if(areas.length) s.areaServed = areas.map(a => ({ "@type": "City", name: a }));
+  const same = lines($("same").value).filter(u => /^https?:\/\//i.test(u));
+  if(same.length) s.sameAs = same;
+
+  if($("h24").checked){
+    s.openingHoursSpecification = [{ "@type": "OpeningHoursSpecification", dayOfWeek: DAYS, opens: "00:00", closes: "23:59" }];
+  } else {
+    // group days that share the same hours
+    const groups = {};
+    DAYS.forEach(d => {
+      if(!document.querySelector(`[data-day="${d}"]`).checked) return;
+      const o = document.querySelector(`[data-open="${d}"]`).value, c = document.querySelector(`[data-close="${d}"]`).value;
+      if(!o || !c) return;
+      (groups[o+"|"+c] = groups[o+"|"+c] || []).push(d);
+    });
+    const spec = Object.entries(groups).map(([k, days]) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: days, opens: k.split("|")[0], closes: k.split("|")[1] }));
+    if(spec.length) s.openingHoursSpecification = spec;
+  }
+
+  const warn = [];
+  if(!name) warn.push("Add a business name.");
+  if(!url) warn.push("Add the website URL.");
+  else if(!/^https?:\/\//i.test(url)) warn.push("Website URL should start with https://");
+  if(!s.address && !areas.length) warn.push("Add a city or at least one area served.");
+  $("msg").textContent = warn.join(" ");
+
+  const code = '<script type="application/ld+json">\n' + JSON.stringify(s, null, 2) + '\n<\/script>';
+  $("out").textContent = code;
+  return code;
+}
+
+document.querySelectorAll("input,select,textarea").forEach(el => el.addEventListener("input", build));
+document.querySelectorAll("input[type=checkbox]").forEach(el => el.addEventListener("change", build));
+$("copy").onclick = () => copyText(build(), "Code copied");
+$("dl").onclick = () => download("local-business-schema.html", build(), "text/html");
+build();
+</script>
+</body>
+</html>
